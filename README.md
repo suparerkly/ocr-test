@@ -13,6 +13,13 @@ npm run build    # production build → dist/ocr-ekyc
 
 > กล้องใช้ได้เฉพาะบน `localhost` หรือ HTTPS และต้องอนุญาตสิทธิ์กล้องในเบราว์เซอร์
 
+## Deploy (GitHub Pages)
+
+ทุกครั้งที่ push ขึ้น `main` workflow `.github/workflows/deploy.yml` จะ build ด้วย `--base-href /<repo>/`
+แล้ว deploy ไปที่ `https://<user>.github.io/<repo>/` (คัดลอก `index.html` เป็น `404.html` เพื่อให้รีเฟรชหน้า `/verify/*` ได้)
+
+ตั้งค่าครั้งแรก: repo → Settings → Pages → Source: **GitHub Actions**
+
 ## หน้าเว็บ (URL)
 
 | URL | หน้า |

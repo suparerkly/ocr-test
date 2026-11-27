@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { KycStore } from '../core/kyc-store.service';
 import { SCENARIOS } from '../core/mock-data';
 import { Scenario } from '../core/models';
@@ -7,6 +8,7 @@ import { Scenario } from '../core/models';
 @Component({
   selector: 'app-debug-panel',
   host: { class: 'dc' },
+  imports: [RouterLink],
   template: `<button class="dbg-fab" (click)="open.set(!open())" [attr.aria-expanded]="open()">
       {{ open() ? 'ปิด' : 'Dev' }}
     </button>
@@ -40,7 +42,7 @@ import { Scenario } from '../core/models';
         <pre class="pay">{{ payload() }}</pre>
         <div class="dbg-act">
           <button class="btn sm ghost" (click)="store.resetAll()">ล้างข้อมูลทั้งหมด</button>
-          <a class="btn sm ghost" href="/?debug=0">ปิดโหมดนักพัฒนา</a>
+          <a class="btn sm ghost" routerLink="/" [queryParams]="{ debug: 0 }">ปิดโหมดนักพัฒนา</a>
         </div>
       </aside>
     }`,
