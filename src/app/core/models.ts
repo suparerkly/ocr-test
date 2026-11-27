@@ -38,6 +38,14 @@ export interface Session {
   state: string;
 }
 
+export interface Partner {
+  /** URL ที่จะ redirect กลับเมื่อจบ (ผ่านการตรวจแล้ว) */
+  returnUrl: string;
+  /** session / state ที่ระบบต้นทางส่งมา (ถ้ามี) — ส่งกลับตามเดิมเพื่อให้ต้นทางตรวจได้ */
+  session: string | null;
+  state: string | null;
+}
+
 export interface LogEntry {
   t: string;
   kind: LogKind;
@@ -75,6 +83,8 @@ export type BankStep = 'ask' | 'guide' | 'scan' | 'review' | 'error';
 export interface KycState {
   route: Route;
   session: Session | null;
+  /** ระบบต้นทางที่ส่งผู้ใช้เข้ามา (จาก ?return_url= หรือ ?domain=) */
+  partner: Partner | null;
   personIdx: number;
   path: PathKind | null;
   info: IdInfo;

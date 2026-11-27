@@ -1,4 +1,5 @@
 import { IdInfo, InfoErrors } from './models';
+import { ALLOWED_RETURN_DOMAINS } from './config';
 
 export const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
@@ -88,4 +89,37 @@ export function infoErrors(i: IdInfo): InfoErrors {
   else if (i.issue && i.expiry <= i.issue) e.expiry = 'วันหมดอายุต้องหลังวันออกบัตร';
   if (!laserOk(i.laser)) e.laser = 'อักษรอังกฤษ 2 ตัว ตามด้วยตัวเลข 10 หลัก';
   return e;
+}
+
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * ตรวจ URL สำหรับ redirect กลับ: รับ return_url เต็ม หรือ domain อย่างเดียว
+ * อนุญาตเฉพาะ https (หรือ http บน localhost) และโดเมนใน ALLOWED_RETURN_DOMAINS
+ * คืน null ถ้าไม่ผ่าน
+ */
+export function safeReturnUrl(returnUrl: string | null, domain: string | null): string | null {
+  let raw = returnUrl?.trim() || '';
+  if (!raw && domain?.trim()) {
+    const d = domain.trim();
+    raw = /^https?:\/\//i.test(d) ? d : `https://${d}`;
+  }
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const local = LOCAL_HOSTS.includes(u.hostname);
+  if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local))) return null;
+  if (u.username || u.password) return null;
+  const host = u.hostname.toLowerCase();
+  const allowed =
+    !ALLOWED_RETURN_DOMAINS.length ||
+    local ||
+    ALLOWED_RETURN_DOMAINS.some((p) =>
+      p.startsWith('*.') ? host.endsWith(p.slice(1).toLowerCase()) : host === p.toLowerCase(),
+    );
+  return allowed ? u.toString() : null;
 }

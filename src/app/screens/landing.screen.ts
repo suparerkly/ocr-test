@@ -9,6 +9,18 @@ import { SafeHtmlPipe } from '../shared/ui';
   imports: [SafeHtmlPipe],
   template: `<section class="hero">
     <div class="hero-text">
+      @if (store.partnerHost(); as host) {
+        <div class="partner">
+          <span class="partner-dot" aria-hidden="true"></span>
+          <span>คำขอยืนยันตัวตนจาก <b>{{ host }}</b> · เมื่อเสร็จระบบจะพากลับไปที่เว็บนี้</span>
+        </div>
+      }
+      @if (store.partnerError(); as bad) {
+        <div class="note bad">
+          <b>ลิงก์กลับไม่ถูกต้องหรือไม่ได้รับอนุญาต</b>
+          <span>ระบบจะไม่ redirect ไปที่ “{{ bad }}” คุณยังยืนยันตัวตนต่อได้ตามปกติ</span>
+        </div>
+      }
       <p class="eyebrow">เปิดบัญชีออนไลน์ · ยืนยันตัวตน (eKYC)</p>
       <h1>ยืนยันตัวตนออนไลน์ได้ในไม่กี่นาที</h1>
       <p class="lead">

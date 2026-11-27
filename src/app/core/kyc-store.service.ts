@@ -1,10 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
-import { infoErrors, nowTime, rid } from './format';
+import { infoErrors, nowTime, rid, safeReturnUrl } from './format';
 import { MockApiService } from './mock-api.service';
 import { EKYC_URL, MOCK_PEOPLE, PATHS, RETURN_URL, ROUTE_LABEL, emptyInfo } from './mock-data';
-import { Images, KycState, LogKind, ReturnStatus, Route } from './models';
+import { Images, KycState, LogKind, Partner, ReturnStatus, Route } from './models';
 
 const KEY = 'ekyc-angular-v2';
 const DEBUG_KEY = 'ekyc-debug';
@@ -12,6 +12,7 @@ const DEBUG_KEY = 'ekyc-debug';
 export const freshState = (): KycState => ({
   route: 'method',
   session: null,
+  partner: null,
   personIdx: 0,
   path: null,
   info: emptyInfo(),
@@ -80,6 +81,13 @@ export class KycStore {
   /** URL ฝั่งบริการ eKYC (ใช้ในบันทึกเหตุการณ์ของโหมดนักพัฒนา) */
   readonly serviceUrl = computed(() => this.urlFor(this.s().route));
   readonly inFlow = computed(() => this.url().startsWith('/verify/'));
+  /** โดเมนของระบบต้นทาง (ไว้แสดงผู้ใช้) */
+  readonly partnerHost = computed(() => {
+    const p = this.s().partner;
+    return p ? new URL(p.returnUrl).host : null;
+  });
+  /** มีการส่ง return_url / domain มาแต่ไม่ผ่านการตรวจ */
+  readonly partnerError = signal<string | null>(null);
 
   readonly steps = computed(() => {
     const st = this.s();
@@ -107,11 +115,50 @@ export class KycStore {
         this.debug.set(d === '1');
         sessionStorage.setItem(DEBUG_KEY, d);
       }
+      this.readPartner(u.searchParams);
       this.url.set(u.pathname);
       const m = u.pathname.match(/^\/verify\/(\w+)/);
       const r = (m ? m[1] : u.pathname === '/result' ? 'back' : null) as Route | null;
       if (r && r !== this.s().route) this.patch({ route: r });
     });
+  }
+
+  /** อ่าน ?return_url= / ?domain= (+ session, state) ที่ระบบต้นทางส่งมา */
+  private readPartner(q: URLSearchParams) {
+    const ru = q.get('return_url') ?? q.get('redirect_uri');
+    const dm = q.get('domain');
+    if (ru === null && dm === null) return;
+    const returnUrl = safeReturnUrl(ru, dm);
+    if (!returnUrl) {
+      this.partnerError.set(ru || dm);
+      return;
+    }
+    this.partnerError.set(null);
+    const partner: Partner = { returnUrl, session: q.get('session'), state: q.get('state') };
+    const cur = this.s();
+    const same =
+      cur.partner?.returnUrl === partner.returnUrl &&
+      cur.partner?.session === partner.session &&
+      cur.partner?.state === partner.state;
+    if (same) return;
+    // คำขอใหม่จากระบบต้นทาง → เริ่มรอบใหม่ (ไม่ใช้ผลของรอบเก่า)
+    this.s.set({ ...freshState(), scenario: cur.scenario, log: cur.log, partner });
+    this.patch({});
+    this.log('event', `รับคำขอจากระบบต้นทาง · return_url=${returnUrl}`);
+  }
+
+  /** URL สำหรับ redirect กลับระบบต้นทาง (ไม่มีข้อมูลส่วนบุคคลใน URL) */
+  redirectUrl(status: ReturnStatus): string | null {
+    const st = this.s();
+    if (!st.partner) return null;
+    const u = new URL(st.partner.returnUrl);
+    u.searchParams.set('status', status);
+    if (st.session) {
+      u.searchParams.set('session', st.session.id);
+      u.searchParams.set('state', st.session.state);
+    }
+    if (status === 'success' && st.kyc) u.searchParams.set('ref', st.kyc.ref);
+    return u.toString();
   }
 
   patch(p: Partial<KycState>) {
@@ -136,10 +183,10 @@ export class KycStore {
     const st = this.s();
     const s = st.session;
     if (!s) return '';
-    if (r === 'back')
-      return RETURN_URL + (st.last ? `?session=${s.id}&state=${s.state}&status=${st.last}` : '');
+    const ret = st.partner?.returnUrl ?? RETURN_URL;
+    if (r === 'back') return (st.last && this.redirectUrl(st.last)) || ret;
     if (r === 'method')
-      return `${EKYC_URL}/start?session=${s.id}&state=${s.state}&return_url=${encodeURIComponent(RETURN_URL)}`;
+      return `${EKYC_URL}/start?session=${s.id}&state=${s.state}&return_url=${encodeURIComponent(ret)}`;
     return `${EKYC_URL}/${r}?session=${s.id}${st.path && r !== 'done' ? '&mode=' + st.path : ''}`;
   }
 
@@ -187,13 +234,15 @@ export class KycStore {
   }
 
   startKyc() {
-    const { scenario, log } = this.s();
+    const { scenario, log, partner } = this.s();
     this.s.set({
       ...freshState(),
       scenario,
       log,
+      partner,
       personIdx: Math.floor(Math.random() * MOCK_PEOPLE.length),
-      session: { id: 'ks_' + rid(10), state: rid(16) },
+      // ใช้ session / state ของระบบต้นทางถ้าส่งมา เพื่อให้ต้นทางจับคู่ผลได้
+      session: { id: partner?.session || 'ks_' + rid(10), state: partner?.state || rid(16) },
     });
     this.images.set({ card: null, selfie: null, book: null });
     this.log('event', 'ระบบต้นทางสร้าง session และ state');
@@ -216,6 +265,12 @@ export class KycStore {
     this.patch({ payload, last: status, route: 'back' });
     this.log('redirect', `redirect กลับระบบต้นทาง · status=${status}`, this.urlFor('back'));
     this.log('check', 'ระบบต้นทางตรวจ state ตรงกับที่ส่งไป แล้วดึงผลจาก server (ไม่เชื่อค่าใน URL)');
+    const back = this.redirectUrl(status);
+    // สำเร็จ + มีระบบต้นทาง → redirect กลับทันที  · กรณีอื่นแสดงหน้าผลลัพธ์ (มีปุ่มกลับ)
+    if (status === 'success' && back) {
+      location.assign(back);
+      return;
+    }
     this.router.navigateByUrl('/result');
   }
 

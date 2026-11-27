@@ -13,6 +13,33 @@ npm run build    # production build → dist/ocr-ekyc
 
 > กล้องใช้ได้เฉพาะบน `localhost` หรือ HTTPS และต้องอนุญาตสิทธิ์กล้องในเบราว์เซอร์
 
+## เรียกใช้จากระบบต้นทาง (redirect เข้า–ออก)
+
+ระบบต้นทาง redirect ผู้ใช้เข้ามาพร้อมบอกที่ที่จะให้กลับ:
+
+```
+https://<เว็บนี้>/?return_url=https%3A%2F%2Fpartner.com%2Fekyc%2Fcallback&session=APP-123&state=xyz
+https://<เว็บนี้>/?domain=partner.com            # ใส่แค่โดเมนก็ได้ → กลับไปที่ https://partner.com/
+```
+
+| พารามิเตอร์ | ความหมาย |
+| --- | --- |
+| `return_url` (หรือ `redirect_uri`) | URL เต็มที่จะ redirect กลับ |
+| `domain` | ใช้แทน `return_url` ได้ ถ้าส่งแค่โดเมน |
+| `session`, `state` | (ไม่บังคับ) ค่าของระบบต้นทาง จะส่งกลับตามเดิมเพื่อให้ต้นทางตรวจคู่กัน |
+
+เมื่อ **สำเร็จ** ระบบนับถอยหลัง 5 วินาทีแล้ว redirect กลับอัตโนมัติ:
+
+```
+https://partner.com/ekyc/callback?status=success&session=APP-123&state=xyz&ref=EKYC-XXXXXXXX
+```
+
+กรณี **ยกเลิก / ไม่สำเร็จ** จะแสดงหน้าผลลัพธ์พร้อมปุ่ม "กลับไปยัง partner.com" (`status=cancelled` / `status=failed`)
+URL ที่ส่งกลับไม่มีข้อมูลส่วนบุคคล ระบบต้นทางควรตรวจ `state` แล้วดึงผลจริงจาก server ด้วย `ref`
+
+ความปลอดภัย: รับเฉพาะ `https://` (หรือ `http://localhost`) และตั้งรายชื่อโดเมนที่อนุญาตได้ใน `src/app/core/config.ts`
+(`ALLOWED_RETURN_DOMAINS` — ค่าเริ่มต้นว่าง = อนุญาตทุกโดเมน https ควรกำหนดก่อนใช้งานจริง)
+
 ## Deploy (GitHub Pages)
 
 ทุกครั้งที่ push ขึ้น `main` workflow `.github/workflows/deploy.yml` จะ build ด้วย `--base-href /<repo>/`

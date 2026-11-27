@@ -99,6 +99,12 @@ h3{font-size:20px}
 .need-ic svg{width:24px;height:24px}
 .how{margin:0;padding:16px 16px 16px 36px;border-radius:14px;background:var(--tint);display:grid;gap:6px;color:var(--mute);font-size:15px}
 
+/* partner banner */
+.partner{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:99px;background:var(--soft);color:var(--brand);font-size:14px;margin-bottom:14px}
+.partner-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+a.btn{text-decoration:none}
+.hero-text .note{margin-bottom:14px}
+
 /* result */
 .result{display:grid;place-items:center;padding:20px 0}
 .result-card{width:100%;max-width:640px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:32px;display:grid;gap:20px;box-shadow:0 18px 40px -30px rgba(10,20,60,.35)}

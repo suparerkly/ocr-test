@@ -24,9 +24,19 @@ import { AppBar, SafeHtmlPipe } from '../shared/ui';
         <dt>ความตรงกันของใบหน้า</dt><dd>{{ st().kyc?.face_match }}%</dd>
         <dt>บัญชีธนาคาร</dt><dd>{{ bookText() }}</dd>
       </dl>
-      <p class="fine" style="text-align:center">กำลังพาคุณไปยังขั้นตอนถัดไปใน <b>{{ cd() }}</b> วินาที</p>
+      <p class="fine" style="text-align:center">
+        @if (store.partnerHost(); as host) {
+          กำลังพาคุณกลับไปยัง <b>{{ host }}</b> ใน <b>{{ cd() }}</b> วินาที
+        } @else {
+          กำลังพาคุณไปยังขั้นตอนถัดไปใน <b>{{ cd() }}</b> วินาที
+        }
+      </p>
     </div>
-    <div class="foot"><button class="btn" (click)="store.returnTo('success')">ดำเนินการต่อ</button></div>`,
+    <div class="foot">
+      <button class="btn" (click)="store.returnTo('success')">
+        {{ store.partnerHost() ? 'กลับไปยัง ' + store.partnerHost() + ' ทันที' : 'ดำเนินการต่อ' }}
+      </button>
+    </div>`,
 })
 export class DoneScreen implements OnInit {
   store = inject(KycStore);
@@ -73,7 +83,12 @@ export class DoneScreen implements OnInit {
         <div class="note ok"><b>ขั้นตอนถัดไป</b><span>ธนาคารจะส่ง SMS แจ้งผลการเปิดบัญชีภายใน 1 วันทำการ</span></div>
       }
       <div class="result-act">
-        @if (ok()) {
+        @if (back(); as url) {
+          @if (!ok()) {
+            <button class="btn ghost" (click)="store.startKyc()">ลองยืนยันตัวตนอีกครั้ง</button>
+          }
+          <a class="btn" [href]="url">กลับไปยัง {{ store.partnerHost() }}</a>
+        } @else if (ok()) {
           <button class="btn ghost" (click)="store.resetAll()">กลับหน้าแรก</button>
         } @else {
           <button class="btn ghost" (click)="store.resetAll()">กลับหน้าแรก</button>
@@ -90,6 +105,11 @@ export class BackScreen {
   p = computed(() => this.st().payload);
   ok = computed(() => this.st().last === 'success');
   name = computed(() => fullName(this.st().info));
+  /** ลิงก์กลับระบบต้นทาง (พร้อม status) ถ้ามี */
+  back = computed(() => {
+    const last = this.st().last;
+    return last ? this.store.redirectUrl(last) : null;
+  });
   copy = computed(() => {
     switch (this.st().last) {
       case 'success':
