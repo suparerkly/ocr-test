@@ -4,36 +4,46 @@ import { MockApiService, OcrResponse } from '../core/mock-api.service';
 import { CHECKS } from '../core/mock-data';
 import { ICON } from '../shared/svg';
 import { Timers } from '../shared/timers';
-import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../shared/ui';
+import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe } from '../shared/ui';
+import { Camera } from '../shared/camera';
 
 @Component({
   selector: 'scr-ocr',
   host: { class: 'dc' },
-  imports: [AppBar, CamFrame, Checklist, Upload, Art, SafeHtmlPipe],
+  imports: [AppBar, CamFrame, Checklist, Camera, Art, SafeHtmlPipe],
   template: `<app-bar heading="ถ่ายรูปบัตรประชาชน" [sub]="store.subStep('ocr') + ' · OCR'" />
     @switch (store.s().ocrStep) {
       @case ('guide') {
         <div class="pad">
-          <app-cam><div class="ghostcard" [innerHTML]="icon.card | safeHtml"></div></app-cam>
-          <h3>วางบัตรด้านหน้าให้อยู่ในกรอบ</h3>
-          <ul class="tips">
-            <li>ใช้บัตรตัวจริง ไม่ใช่สำเนาหรือภาพบนจอ</li>
-            <li>ถ่ายในที่มีแสงพอ หลีกเลี่ยงแสงสะท้อน</li>
-            <li>ให้เห็นมุมบัตรครบทั้ง 4 มุม</li>
-          </ul>
-          <div class="stackbtn">
-            <app-upload label="ถ่ายรูป / อัปโหลดบัตร" (picked)="upload($event)" />
-            <button class="btn ghost" (click)="sample()">ใช้บัตรตัวอย่าง</button>
+          <div class="split">
+            <div class="split-media">
+              <app-camera frame="card" (captured)="upload($event)" (sample)="sample()" />
+            </div>
+            <div class="split-text">
+              <h3>วางบัตรด้านหน้าให้อยู่ในกรอบ</h3>
+              <ul class="tips">
+                <li>ใช้บัตรตัวจริง ไม่ใช่สำเนาหรือภาพบนจอ</li>
+                <li>ถ่ายในที่มีแสงพอ หลีกเลี่ยงแสงสะท้อน</li>
+                <li>ให้เห็นมุมบัตรครบทั้ง 4 มุม</li>
+              </ul>
+              <div class="note info">
+                <b>ระบบจะอ่านข้อมูลให้อัตโนมัติ</b>
+                <span>คุณตรวจและแก้ไขข้อมูลได้ก่อนยืนยันทุกครั้ง</span>
+              </div>
+              <button class="linkbtn" (click)="store.switchManual()">อ่านบัตรไม่ได้? กรอกข้อมูลเองแทน</button>
+            </div>
           </div>
-          <button class="linkbtn" (click)="store.switchManual()">อ่านบัตรไม่ได้? กรอกข้อมูลเองแทน</button>
-          <p class="fine">ต้นแบบนี้ไม่ได้อ่านตัวอักษรจากภาพจริง ผล OCR เป็นข้อมูลจำลองเสมอ</p>
         </div>
       }
       @case ('scan') {
         <div class="pad">
-          <app-cam [scan]="true"><app-art kind="card" /></app-cam>
-          <h3>กำลังอ่านข้อมูลจากบัตร…</h3>
-          <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+          <div class="split">
+            <div class="split-media"><app-cam [scan]="true"><app-art kind="card" /></app-cam></div>
+            <div class="split-text">
+              <h3>กำลังอ่านข้อมูลจากบัตร…</h3>
+              <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+            </div>
+          </div>
         </div>
       }
       @default {
@@ -43,8 +53,10 @@ import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../share
             <h3>อ่านข้อมูลบนบัตรไม่ชัด</h3>
             <p class="fine">ภาพมีแสงสะท้อนบริเวณเลขบัตร ลองเอียงบัตรเล็กน้อยหรือย้ายไปที่แสงนุ่มกว่า</p>
           </div>
-          <button class="btn wide" (click)="store.patch({ ocrStep: 'guide' })">ถ่ายบัตรใหม่</button>
-          <button class="btn ghost wide" (click)="store.switchManual()">กรอกข้อมูลเองแทน</button>
+        </div>
+        <div class="foot">
+          <button class="btn ghost" (click)="store.switchManual()">กรอกข้อมูลเองแทน</button>
+          <button class="btn" (click)="store.patch({ ocrStep: 'guide' })">ถ่ายบัตรใหม่</button>
         </div>
       }
     }`,
@@ -64,7 +76,7 @@ export class OcrScreen implements OnInit {
 
   upload(src: string) {
     this.store.images.update((i) => ({ ...i, card: src }));
-    this.store.log('event', 'อัปโหลดภาพบัตร');
+    this.store.log('event', 'ถ่าย/อัปโหลดภาพบัตร');
     this.scan();
   }
 

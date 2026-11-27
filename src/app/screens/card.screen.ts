@@ -5,34 +5,41 @@ import { CHECKS } from '../core/mock-data';
 import { CardDiff } from '../core/models';
 import { ICON } from '../shared/svg';
 import { Timers } from '../shared/timers';
-import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../shared/ui';
+import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe } from '../shared/ui';
+import { Camera } from '../shared/camera';
 
 @Component({
   selector: 'scr-card',
   host: { class: 'dc' },
-  imports: [AppBar, CamFrame, Checklist, Upload, Art, SafeHtmlPipe],
+  imports: [AppBar, CamFrame, Checklist, Camera, Art, SafeHtmlPipe],
   template: `<app-bar heading="ถ่ายรูปบัตรประชาชน" [sub]="store.subStep('card') + ' · เทียบกับข้อมูลที่กรอก'" />
     @switch (store.s().cardStep) {
       @case ('guide') {
         <div class="pad">
-          <app-cam><div class="ghostcard" [innerHTML]="icon.card | safeHtml"></div></app-cam>
-          <h3>ถ่ายรูปบัตรใบที่ใช้กรอกข้อมูล</h3>
-          <p class="fine">ระบบจะเทียบชื่อ นามสกุล และเลขบัตรบนภาพกับข้อมูลที่คุณกรอก และใช้รูปบนบัตรเทียบใบหน้าในขั้นถัดไป</p>
-          <ul class="tips">
-            <li>วางบัตรบนพื้นเรียบสีเข้ม</li>
-            <li>ให้เห็นมุมบัตรครบทั้ง 4 มุม ไม่มีนิ้วบังข้อมูล</li>
-          </ul>
-          <div class="stackbtn">
-            <app-upload label="ถ่ายรูป / อัปโหลดบัตร" (picked)="upload($event)" />
-            <button class="btn ghost" (click)="sample()">ใช้บัตรตัวอย่าง</button>
+          <div class="split">
+            <div class="split-media">
+              <app-camera frame="card" (captured)="upload($event)" (sample)="sample()" />
+            </div>
+            <div class="split-text">
+              <h3>ถ่ายรูปบัตรใบที่ใช้กรอกข้อมูล</h3>
+              <p class="fine">ระบบจะเทียบชื่อ นามสกุล และเลขบัตรบนภาพกับข้อมูลที่คุณกรอก และใช้รูปบนบัตรเทียบใบหน้าในขั้นถัดไป</p>
+              <ul class="tips">
+                <li>วางบัตรบนพื้นเรียบสีเข้ม</li>
+                <li>ให้เห็นมุมบัตรครบทั้ง 4 มุม ไม่มีนิ้วบังข้อมูล</li>
+              </ul>
+            </div>
           </div>
         </div>
       }
       @case ('scan') {
         <div class="pad">
-          <app-cam [scan]="true"><app-art kind="card" /></app-cam>
-          <h3>กำลังตรวจภาพบัตร…</h3>
-          <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+          <div class="split">
+            <div class="split-media"><app-cam [scan]="true"><app-art kind="card" /></app-cam></div>
+            <div class="split-text">
+              <h3>กำลังตรวจภาพบัตร…</h3>
+              <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+            </div>
+          </div>
         </div>
       }
       @case ('mismatch') {
@@ -50,8 +57,10 @@ import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../share
               </div>
             }
           </div>
-          <button class="btn wide" (click)="store.editInfo()">แก้ไขข้อมูลที่กรอก</button>
-          <button class="btn ghost wide" (click)="store.patch({ cardStep: 'guide' })">ถ่ายบัตรใหม่</button>
+        </div>
+        <div class="foot">
+          <button class="btn ghost" (click)="store.patch({ cardStep: 'guide' })">ถ่ายบัตรใหม่</button>
+          <button class="btn" (click)="store.editInfo()">แก้ไขข้อมูลที่กรอก</button>
         </div>
       }
       @default {
@@ -61,8 +70,10 @@ import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../share
             <h3>ภาพบัตรไม่ชัด</h3>
             <p class="fine">มีแสงสะท้อนบริเวณข้อมูลบนบัตร ลองถ่ายใหม่อีกครั้ง</p>
           </div>
-          <button class="btn wide" (click)="store.patch({ cardStep: 'guide' })">ถ่ายบัตรใหม่</button>
-          <button class="btn ghost wide" (click)="store.returnTo('failed')">ยกเลิกและกลับระบบต้นทาง</button>
+        </div>
+        <div class="foot">
+          <button class="btn ghost" (click)="store.returnTo('failed')">ยกเลิกการยืนยัน</button>
+          <button class="btn" (click)="store.patch({ cardStep: 'guide' })">ถ่ายบัตรใหม่</button>
         </div>
       }
     }`,

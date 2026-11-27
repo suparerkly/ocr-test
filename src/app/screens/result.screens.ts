@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { KycStore } from '../core/kyc-store.service';
-import { fullName, maskAcct } from '../core/format';
+import { fullName, maskAcct, maskCid } from '../core/format';
 import { ICON } from '../shared/svg';
 import { Timers } from '../shared/timers';
 import { AppBar, SafeHtmlPipe } from '../shared/ui';
@@ -9,23 +9,24 @@ import { AppBar, SafeHtmlPipe } from '../shared/ui';
   selector: 'scr-done',
   host: { class: 'dc' },
   imports: [AppBar, SafeHtmlPipe],
-  template: `<app-bar heading="ยืนยันตัวตนสำเร็จ" sub="เสร็จสิ้น" act="return-now" />
+  template: `<app-bar heading="ยืนยันตัวตนสำเร็จ" sub="ขั้นตอนสุดท้าย" />
     <div class="pad">
       <div class="big">
         <div class="ic ok" [innerHTML]="icon.ok | safeHtml"></div>
-        <h3>ยืนยันตัวตนสำเร็จ</h3>
-        <p class="fine">อ้างอิง {{ st().kyc?.ref }}</p>
+        <h3>ตรวจสอบตัวตนของคุณเรียบร้อยแล้ว</h3>
+        <p class="fine">เลขอ้างอิง {{ st().kyc?.ref }}</p>
       </div>
-      <dl class="kv">
-        <dt>ชื่อ</dt><dd>{{ name() }}</dd>
-        <dt>วิธีใส่ข้อมูลบัตร</dt><dd>{{ st().path === 'ocr' ? 'ถ่ายบัตร (OCR)' : 'กรอกเอง + ถ่ายรูปบัตร' }}</dd>
-        <dt>ตรวจกับ DOPA</dt><dd>ผ่าน · {{ st().dopa?.ref }}</dd>
-        <dt>Face match</dt><dd>{{ st().kyc?.face_match }}%</dd>
-        <dt>สมุดบัญชี</dt><dd>{{ bookText() }}</dd>
+      <dl class="kv boxed">
+        <dt>ชื่อ-นามสกุล</dt><dd>{{ name() }}</dd>
+        <dt>เลขประจำตัวประชาชน</dt><dd>{{ cid() }}</dd>
+        <dt>วิธีใส่ข้อมูลบัตร</dt><dd>{{ st().path === 'ocr' ? 'ถ่ายรูปบัตร (OCR)' : 'กรอกเอง + ถ่ายรูปบัตร' }}</dd>
+        <dt>ตรวจสอบกับ DOPA</dt><dd>ผ่าน · {{ st().dopa?.ref }}</dd>
+        <dt>ความตรงกันของใบหน้า</dt><dd>{{ st().kyc?.face_match }}%</dd>
+        <dt>บัญชีธนาคาร</dt><dd>{{ bookText() }}</dd>
       </dl>
-      <p style="text-align:center">กำลังพากลับไปยังระบบต้นทางใน <b>{{ cd() }}</b> วินาที</p>
+      <p class="fine" style="text-align:center">กำลังพาคุณไปยังขั้นตอนถัดไปใน <b>{{ cd() }}</b> วินาที</p>
     </div>
-    <div class="foot"><button class="btn wide" (click)="store.returnTo('success')">กลับระบบต้นทางทันที</button></div>`,
+    <div class="foot"><button class="btn" (click)="store.returnTo('success')">ดำเนินการต่อ</button></div>`,
 })
 export class DoneScreen implements OnInit {
   store = inject(KycStore);
@@ -34,6 +35,7 @@ export class DoneScreen implements OnInit {
   st = this.store.s;
   cd = signal(5);
   name = computed(() => fullName(this.st().info));
+  cid = computed(() => maskCid(this.st().info.cid));
   bookText = computed(() => {
     const b = this.st().book;
     return b?.captured ? `${b.bank} ${maskAcct(b.acct)}` : 'ไม่ได้แนบ';
@@ -49,31 +51,37 @@ export class DoneScreen implements OnInit {
   }
 }
 
+/** หน้าผลลัพธ์หลังจบ flow (สำเร็จ / ยกเลิก / ไม่สำเร็จ) */
 @Component({
   selector: 'scr-back',
   host: { class: 'dc' },
-  imports: [AppBar, SafeHtmlPipe],
-  template: `<app-bar heading="ระบบต้นทาง" sub="หน้าที่รับ redirect กลับ (return_url)" act="none" />
-    <div class="pad">
+  imports: [SafeHtmlPipe],
+  template: `<section class="result">
+    <div class="result-card">
       <div class="big">
         <div class="ic" [class.ok]="ok()" [class.bad]="!ok()" [innerHTML]="(ok() ? icon.ok : icon.bad) | safeHtml"></div>
-        <h3>{{ titles[st().last ?? 'failed'] }}</h3>
-        <p class="fine">status={{ st().last }} · ตรวจ state ตรงกันแล้ว และดึงผลจาก server</p>
+        <h1>{{ copy().title }}</h1>
+        <p class="lead">{{ copy().desc }}</p>
       </div>
-      @if (ok() && p(); as P) {
-        <dl class="kv">
-          <dt>ชื่อ</dt><dd>{{ name() }}</dd>
-          <dt>เลขบัตร</dt><dd>{{ P.id_card?.id_number }}</dd>
-          <dt>วิธีใส่ข้อมูล</dt><dd>{{ st().path === 'ocr' ? 'OCR' : 'กรอกเอง' }}</dd>
-          <dt>DOPA</dt><dd>{{ P.dopa?.ref }}</dd>
-          <dt>eKYC</dt><dd>{{ P.face?.ref }}</dd>
-          <dt>สมุดบัญชี</dt><dd>{{ P.bankbook?.captured ? $any(P.bankbook).account_no : 'ไม่ได้แนบ' }}</dd>
+      @if (ok()) {
+        <dl class="kv boxed">
+          <dt>ชื่อ-นามสกุล</dt><dd>{{ name() }}</dd>
+          <dt>เลขประจำตัวประชาชน</dt><dd>{{ p()?.id_card?.id_number }}</dd>
+          <dt>เลขอ้างอิง eKYC</dt><dd>{{ p()?.face?.ref }}</dd>
+          <dt>บัญชีธนาคาร</dt><dd>{{ p()?.bankbook?.captured ? $any(p()!.bankbook).account_no : 'ไม่ได้แนบ' }}</dd>
         </dl>
+        <div class="note ok"><b>ขั้นตอนถัดไป</b><span>ธนาคารจะส่ง SMS แจ้งผลการเปิดบัญชีภายใน 1 วันทำการ</span></div>
       }
+      <div class="result-act">
+        @if (ok()) {
+          <button class="btn ghost" (click)="store.resetAll()">กลับหน้าแรก</button>
+        } @else {
+          <button class="btn ghost" (click)="store.resetAll()">กลับหน้าแรก</button>
+          <button class="btn" (click)="store.startKyc()">เริ่มยืนยันตัวตนใหม่</button>
+        }
+      </div>
     </div>
-    <div class="foot">
-      <button class="btn wide" (click)="store.startKyc()">{{ ok() ? 'ทดสอบใหม่อีกครั้ง' : 'เริ่มยืนยันตัวตนใหม่' }}</button>
-    </div>`,
+  </section>`,
 })
 export class BackScreen {
   store = inject(KycStore);
@@ -82,9 +90,14 @@ export class BackScreen {
   p = computed(() => this.st().payload);
   ok = computed(() => this.st().last === 'success');
   name = computed(() => fullName(this.st().info));
-  titles = {
-    success: 'ได้รับผลการยืนยันตัวตนแล้ว',
-    cancelled: 'ผู้ใช้ยกเลิกการยืนยันตัวตน',
-    failed: 'ยืนยันตัวตนไม่สำเร็จ',
-  };
+  copy = computed(() => {
+    switch (this.st().last) {
+      case 'success':
+        return { title: 'ยืนยันตัวตนสำเร็จ', desc: 'ขอบคุณที่ยืนยันตัวตนกับเรา ข้อมูลของคุณถูกส่งไปยังระบบเปิดบัญชีเรียบร้อยแล้ว' };
+      case 'cancelled':
+        return { title: 'ยกเลิกการยืนยันตัวตนแล้ว', desc: 'ข้อมูลที่กรอกไว้ไม่ถูกบันทึก คุณสามารถเริ่มใหม่ได้ทุกเมื่อ' };
+      default:
+        return { title: 'ยืนยันตัวตนไม่สำเร็จ', desc: 'ไม่สามารถยืนยันตัวตนได้ในครั้งนี้ ลองใหม่อีกครั้ง หรือติดต่อสาขาใกล้บ้าน' };
+    }
+  });
 }

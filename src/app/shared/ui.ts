@@ -24,33 +24,22 @@ export class SafeHtmlPipe implements PipeTransform {
   }
 }
 
+/** หัวข้อของหน้าแต่ละขั้น */
 @Component({
   selector: 'app-bar',
   host: { class: 'dc' },
-  template: `<div class="appbar">
-    @if (act() !== 'none') {
-      <button
-        class="ib"
-        type="button"
-        [attr.aria-label]="act() === 'cancel' ? 'ยกเลิกและกลับระบบต้นทาง' : 'กลับระบบต้นทาง'"
-        (click)="press()"
-      >
-        {{ act() === 'cancel' ? '×' : '‹' }}
-      </button>
+  template: `<header class="phead">
+    @if (sub()) {
+      <p class="eyebrow">{{ sub() }}</p>
     }
-    <div>
-      <b>{{ heading() }}</b><small>{{ sub() }}</small>
-    </div>
-  </div>`,
+    <h1>{{ heading() }}</h1>
+  </header>`,
 })
 export class AppBar {
-  private store = inject(KycStore);
   heading = input.required<string>();
   sub = input('');
+  /** คงไว้เพื่อความเข้ากันได้ ปุ่มยกเลิกอยู่ที่ส่วนหัวของเว็บแล้ว */
   act = input<'cancel' | 'return-now' | 'none'>('cancel');
-  press() {
-    this.store.returnTo(this.act() === 'cancel' ? 'cancelled' : 'success');
-  }
 }
 
 @Component({

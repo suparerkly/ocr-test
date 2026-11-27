@@ -33,7 +33,7 @@ import { AppBar, SafeHtmlPipe } from '../shared/ui';
       <p class="fine">ทั้งสองวิธีต้องใช้บัตรประชาชนตัวจริง และต้องสแกนใบหน้าก่อนเสร็จสิ้น</p>
     </div>
     <div class="foot">
-      <button class="btn wide" [disabled]="!store.s().path" (click)="go()">ดำเนินการต่อ</button>
+      <button class="btn" [disabled]="!store.s().path" (click)="go()">ดำเนินการต่อ</button>
     </div>`,
 })
 export class MethodScreen {

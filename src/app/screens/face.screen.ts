@@ -1,4 +1,4 @@
-import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
 import { makeRef } from '../core/format';
 import { KycStore } from '../core/kyc-store.service';
 import { MockApiService } from '../core/mock-api.service';
@@ -6,35 +6,54 @@ import { LIVE_ACTIONS, PASS_THRESHOLD } from '../core/mock-data';
 import { ICON, portraitSvg } from '../shared/svg';
 import { Timers } from '../shared/timers';
 import { AppBar, Me, SafeHtmlPipe, Upload } from '../shared/ui';
+import { Camera } from '../shared/camera';
 
 @Component({
   selector: 'scr-face',
   host: { class: 'dc' },
-  imports: [AppBar, Me, Upload, SafeHtmlPipe],
+  imports: [AppBar, Me, Upload, SafeHtmlPipe, Camera],
   template: `<app-bar heading="สแกนใบหน้า" [sub]="store.subStep('face') + ' · eKYC'" />
     @switch (store.s().faceStep) {
       @case ('consent') {
         <div class="pad">
-          <div class="ovalwrap"><div class="oval"><app-me /></div></div>
-          <h3>สแกนใบหน้าเพื่อเทียบกับรูปบนบัตร</h3>
-          <p class="fine">ทำท่าทาง 4 ขั้นเพื่อยืนยันว่าเป็นบุคคลจริง (liveness) แล้วระบบจะเทียบใบหน้ากับรูปบนบัตร</p>
-          <label class="consent">
-            <input type="checkbox" [checked]="store.s().consent" (change)="store.patch({ consent: $any($event.target).checked })" />
-            <span>ยินยอมให้เก็บและใช้ข้อมูลชีวมิติ (ภาพใบหน้า) เพื่อยืนยันตัวตนตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</span>
-          </label>
-          <button class="btn wide" [disabled]="!store.s().consent" (click)="live()">เริ่มสแกนใบหน้า</button>
-          <app-upload
-            [ghost]="true"
-            capture="user"
-            [label]="store.images().selfie ? 'เปลี่ยนภาพเซลฟี่' : 'ใช้ภาพเซลฟี่จากไฟล์ (ไม่บังคับ)'"
-            (picked)="selfie($event)"
-          />
+          <div class="split">
+            <div class="split-media"><div class="ovalwrap"><div class="oval"><app-me /></div></div></div>
+            <div class="split-text">
+              <h3>สแกนใบหน้าเพื่อเทียบกับรูปบนบัตร</h3>
+              <p class="fine">ระบบจะขอใช้กล้องหน้า ทำท่าทางตามคำแนะนำ 4 ขั้นเพื่อยืนยันว่าเป็นบุคคลจริง (liveness) แล้วเทียบใบหน้ากับรูปบนบัตร</p>
+              <ul class="tips">
+                <li>อยู่ในที่มีแสงสว่าง หน้าไม่ย้อนแสง</li>
+                <li>ถอดแว่นกันแดด หมวก หรือหน้ากาก</li>
+                <li>ให้ใบหน้าอยู่ในกรอบวงรี</li>
+              </ul>
+              <label class="consent">
+                <input type="checkbox" [checked]="store.s().consent" (change)="store.patch({ consent: $any($event.target).checked })" />
+                <span>ยินยอมให้เก็บและใช้ข้อมูลชีวมิติ (ภาพใบหน้า) เพื่อยืนยันตัวตนตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล</span>
+              </label>
+              <app-upload
+                [ghost]="true"
+                capture="user"
+                [label]="store.images().selfie ? 'เปลี่ยนภาพเซลฟี่' : 'ไม่มีกล้อง? อัปโหลดภาพเซลฟี่'"
+                (picked)="selfie($event)"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <button class="btn" [disabled]="!store.s().consent" (click)="live()">เริ่มสแกนใบหน้า</button>
         </div>
       }
       @case ('live') {
-        <div class="pad">
-          <div class="ovalwrap">
-            <div class="oval"><app-me [pose]="pose()" /></div>
+        <div class="pad center">
+          <div class="ovalwrap big-oval">
+            <div class="oval">
+              @if (!store.images().selfie) {
+                <app-camera #cam facing="user" frame="oval" [controls]="false" />
+              }
+              @if (store.images().selfie || cam()?.state() !== 'live') {
+                <div class="oval-fallback"><app-me [pose]="pose()" /></div>
+              }
+            </div>
             <svg class="ring" viewBox="0 0 236 296" aria-hidden="true">
               <ellipse class="bgr" cx="118" cy="148" rx="113" ry="143" />
               <ellipse
@@ -88,7 +107,7 @@ import { AppBar, Me, SafeHtmlPipe, Upload } from '../shared/ui';
               <p class="fine">Liveness {{ kyc()!.liveness }}% · Face match {{ kyc()!.face_match }}%</p>
             </div>
           </div>
-          <div class="foot"><button class="btn wide" (click)="toBank()">ถัดไป</button></div>
+          <div class="foot"><button class="btn" (click)="toBank()">ถัดไป: บัญชีธนาคาร</button></div>
         } @else {
           <div class="pad">
             <div class="big">
@@ -101,8 +120,10 @@ import { AppBar, Me, SafeHtmlPipe, Upload } from '../shared/ui';
                 <p class="fine">Face match {{ kyc()?.face_match ?? 0 }}% ต่ำกว่าเกณฑ์ {{ threshold }}%</p>
               }
             </div>
-            <button class="btn wide" (click)="retry()">สแกนใบหน้าอีกครั้ง</button>
-            <button class="btn ghost wide" (click)="store.returnTo('failed')">ยกเลิกและกลับระบบต้นทาง</button>
+          </div>
+          <div class="foot">
+            <button class="btn ghost" (click)="store.returnTo('failed')">ยกเลิกการยืนยัน</button>
+            <button class="btn" (click)="retry()">สแกนใบหน้าอีกครั้ง</button>
           </div>
         }
       }
@@ -117,6 +138,8 @@ export class FaceScreen implements OnInit {
   actions = LIVE_ACTIONS;
   threshold = PASS_THRESHOLD;
   kyc = computed(() => this.store.s().kyc);
+  cam = viewChild<Camera>('cam');
+  private fromCam = false;
 
   instr = signal('เตรียมตัว…');
   pose = signal('');
@@ -141,6 +164,10 @@ export class FaceScreen implements OnInit {
   }
 
   retry() {
+    if (this.fromCam) {
+      this.fromCam = false;
+      this.store.images.update((i) => ({ ...i, selfie: null }));
+    }
     this.store.patch({ kyc: null });
     this.live();
   }
@@ -182,6 +209,11 @@ export class FaceScreen implements OnInit {
     });
     this.t.later(() => {
       this.instr.set('เยี่ยม! กำลังประมวลผล');
+      const shot = this.cam()?.capture();
+      if (shot) {
+        this.fromCam = true;
+        this.store.images.update((i) => ({ ...i, selfie: shot }));
+      }
       this.store.log('event', 'Liveness ครบ 4 ท่าทาง');
       this.t.later(() => this.match(), 700);
     }, 400 + LIVE_ACTIONS.length * 1800);

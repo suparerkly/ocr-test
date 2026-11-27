@@ -4,50 +4,62 @@ import { MockApiService } from '../core/mock-api.service';
 import { CHECKS } from '../core/mock-data';
 import { BookEdit } from '../core/models';
 import { digits, fmtAcct, maskAcct } from '../core/format';
-import { ICON, bookSvg, ghostBook } from '../shared/svg';
+import { ICON, bookSvg } from '../shared/svg';
 import { Timers } from '../shared/timers';
-import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../shared/ui';
+import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe } from '../shared/ui';
+import { Camera } from '../shared/camera';
 
 @Component({
   selector: 'scr-bank',
   host: { class: 'dc' },
-  imports: [AppBar, CamFrame, Checklist, Upload, Art, SafeHtmlPipe],
+  imports: [AppBar, CamFrame, Checklist, Camera, Art, SafeHtmlPipe],
   template: `<app-bar heading="สมุดบัญชีธนาคาร" [sub]="store.subStep('bank') + ' · ไม่บังคับ'" />
     @switch (store.s().bankStep) {
       @case ('ask') {
         <div class="pad">
-          <div class="big">
-            <div class="ic q" [innerHTML]="icon.book | safeHtml"></div>
-            <h3>ต้องการถ่ายหน้าสมุดบัญชีธนาคารหรือไม่</h3>
-            <p class="fine">ใช้ผูกบัญชีสำหรับรับเงิน ชื่อบัญชีต้องตรงกับชื่อบนบัตรประชาชน ข้ามได้และแนบภายหลังได้</p>
+          <div class="split">
+            <div class="split-media"><div class="illus" [innerHTML]="sampleBook() | safeHtml"></div></div>
+            <div class="split-text">
+              <h3>ต้องการแนบหน้าสมุดบัญชีธนาคารหรือไม่</h3>
+              <p class="fine">ใช้ผูกบัญชีสำหรับรับเงิน ชื่อบัญชีต้องตรงกับชื่อบนบัตรประชาชน ข้ามได้และแนบภายหลังได้</p>
+              <ul class="tips">
+                <li>ใช้หน้าแรกของสมุดที่มีชื่อบัญชีและเลขที่บัญชี</li>
+                <li>ต้องเป็นบัญชีของคุณเองเท่านั้น</li>
+              </ul>
+            </div>
           </div>
-          <div class="illus" [innerHTML]="sampleBook() | safeHtml"></div>
         </div>
         <div class="foot">
-          <button class="btn wide" (click)="yes()">ถ่ายหน้าสมุดบัญชี</button>
-          <button class="btn ghost wide" (click)="finish(false)">ไม่ถ่าย ข้ามขั้นตอนนี้</button>
+          <button class="btn ghost" (click)="finish(false)">ข้ามขั้นตอนนี้</button>
+          <button class="btn" (click)="yes()">ถ่ายหน้าสมุดบัญชี</button>
         </div>
       }
       @case ('guide') {
         <div class="pad">
-          <app-cam [tall]="true"><div class="ghostcard" [innerHTML]="ghost | safeHtml"></div></app-cam>
-          <h3>ถ่ายหน้าแรกของสมุดบัญชี</h3>
-          <ul class="tips">
-            <li>หน้าที่มีชื่อบัญชีและเลขที่บัญชี</li>
-            <li>เปิดสมุดให้แบนราบ ไม่มีเงาบังตัวเลข</li>
-          </ul>
-          <div class="stackbtn">
-            <app-upload label="ถ่ายรูป / อัปโหลดหน้าสมุด" (picked)="upload($event)" />
-            <button class="btn ghost" (click)="sample()">ใช้สมุดบัญชีตัวอย่าง</button>
+          <div class="split">
+            <div class="split-media">
+              <app-camera frame="book" (captured)="upload($event)" (sample)="sample()" />
+            </div>
+            <div class="split-text">
+              <h3>ถ่ายหน้าแรกของสมุดบัญชี</h3>
+              <ul class="tips">
+                <li>หน้าที่มีชื่อบัญชีและเลขที่บัญชี</li>
+                <li>เปิดสมุดให้แบนราบ ไม่มีเงาบังตัวเลข</li>
+              </ul>
+              <button class="linkbtn" (click)="finish(false)">ข้ามขั้นตอนนี้</button>
+            </div>
           </div>
-          <button class="linkbtn" (click)="finish(false)">ข้ามขั้นตอนนี้</button>
         </div>
       }
       @case ('scan') {
         <div class="pad">
-          <app-cam [tall]="true" [scan]="true"><app-art kind="book" /></app-cam>
-          <h3>กำลังอ่านหน้าสมุดบัญชี…</h3>
-          <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+          <div class="split">
+            <div class="split-media"><app-cam [tall]="true" [scan]="true"><app-art kind="book" /></app-cam></div>
+            <div class="split-text">
+              <h3>กำลังอ่านหน้าสมุดบัญชี…</h3>
+              <app-checklist [items]="checks" [failAt]="failAt()" (done)="ok()" (failed)="fail()" />
+            </div>
+          </div>
         </div>
       }
       @case ('review') {
@@ -77,8 +89,8 @@ import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../share
           }
         </div>
         <div class="foot">
-          <button class="btn wide" [disabled]="!(b.name_match && acctOk())" (click)="finish(true)">ยืนยันบัญชีนี้</button>
-          <button class="btn ghost wide" (click)="store.patch({ bankStep: 'guide' })">ถ่ายใหม่</button>
+          <button class="btn ghost" (click)="store.patch({ bankStep: 'guide' })">ถ่ายใหม่</button>
+          <button class="btn" [disabled]="!(b.name_match && acctOk())" (click)="finish(true)">ยืนยันบัญชีนี้</button>
         </div>
       }
       @default {
@@ -88,8 +100,10 @@ import { AppBar, Art, CamFrame, Checklist, SafeHtmlPipe, Upload } from '../share
             <h3>อ่านหน้าสมุดบัญชีไม่ได้</h3>
             <p class="fine">ภาพเบลอหรือมีเงาบังเลขที่บัญชี ลองถ่ายใหม่ หรือข้ามแล้วแนบภายหลัง</p>
           </div>
-          <button class="btn wide" (click)="store.patch({ bankStep: 'guide' })">ถ่ายใหม่</button>
-          <button class="btn ghost wide" (click)="finish(false)">ข้ามขั้นตอนนี้</button>
+        </div>
+        <div class="foot">
+          <button class="btn ghost" (click)="finish(false)">ข้ามขั้นตอนนี้</button>
+          <button class="btn" (click)="store.patch({ bankStep: 'guide' })">ถ่ายใหม่</button>
         </div>
       }
     }`,
@@ -99,7 +113,6 @@ export class BankScreen implements OnInit {
   private api = inject(MockApiService);
   private t = new Timers();
   icon = ICON;
-  ghost = ghostBook;
   checks = CHECKS.book;
   failAt = signal<number | null>(null);
   book = computed(() => this.store.s().bookEdit);
@@ -117,7 +130,7 @@ export class BankScreen implements OnInit {
 
   upload(src: string) {
     this.store.images.update((i) => ({ ...i, book: src }));
-    this.store.log('event', 'อัปโหลดภาพหน้าสมุดบัญชี');
+    this.store.log('event', 'ถ่าย/อัปโหลดภาพหน้าสมุดบัญชี');
     this.scan();
   }
 

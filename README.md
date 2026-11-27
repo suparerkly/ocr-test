@@ -1,7 +1,7 @@
-# eKYC OCR Flow (Angular)
+# eKYC ยืนยันตัวตนออนไลน์ (Angular)
 
-ต้นแบบเว็บ eKYC แบบ OCR: เลือก OCR หรือกรอกเอง → ตรวจสอบ → DOPA → สแกนใบหน้า → สมุดบัญชี → redirect กลับระบบต้นทาง
-**ข้อมูลทั้งหมดเป็นข้อมูลจำลอง** ไม่มีการเรียก backend จริง และไม่ส่งภาพออกไปที่ใด
+เว็บยืนยันตัวตนแบบ OCR: หน้าแรก → เลือก OCR หรือกรอกเอง → ตรวจข้อมูล → ยืนยันกับ DOPA → สแกนใบหน้า → บัญชีธนาคาร → ผลลัพธ์
+ใช้กล้องจริงของอุปกรณ์ (getUserMedia) หรืออัปโหลดรูปจากเครื่องได้ ส่วน **ผลจาก backend ทั้งหมดเป็นข้อมูลจำลอง**
 
 ## เริ่มใช้งาน
 
@@ -11,19 +11,39 @@ npm start        # http://localhost:4200
 npm run build    # production build → dist/ocr-ekyc
 ```
 
+> กล้องใช้ได้เฉพาะบน `localhost` หรือ HTTPS และต้องอนุญาตสิทธิ์กล้องในเบราว์เซอร์
+
+## หน้าเว็บ (URL)
+
+| URL | หน้า |
+| --- | --- |
+| `/` | หน้าแรก: สิ่งที่ต้องเตรียม, เริ่ม / ทำต่อ |
+| `/verify/method` | เลือกวิธี: ถ่ายรูปบัตร (OCR) หรือกรอกเอง |
+| `/verify/ocr` | ถ่ายรูปบัตรด้วยกล้อง → อ่านข้อมูล (จำลอง) |
+| `/verify/info` | ตรวจ/แก้ไข หรือกรอกข้อมูลบัตร (checksum, วันที่, Laser ID) |
+| `/verify/review` | ยืนยันข้อมูล → ตรวจกับ DOPA (จำลอง) |
+| `/verify/card` | (เฉพาะกรอกเอง) ถ่ายรูปบัตรเพื่อเทียบข้อมูล |
+| `/verify/face` | สแกนใบหน้าด้วยกล้องหน้า + liveness + face match (จำลอง) |
+| `/verify/bank` | แนบสมุดบัญชี (ไม่บังคับ) |
+| `/verify/done`, `/result` | สรุปผล / ผลลัพธ์สุดท้าย |
+
+แต่ละหน้ามี route guard — เข้าข้ามขั้นไม่ได้ ระบบจะพากลับไปขั้นล่าสุดที่ทำได้
+
+## โหมดนักพัฒนา
+
+เปิด `/?debug=1` (ปิดด้วย `/?debug=0`) จะมีปุ่ม **Dev** มุมขวาล่าง:
+เลือกผลจำลอง (สำเร็จ / ภาพไม่ชัด / DOPA ไม่ตรง / liveness ไม่ผ่าน / ใบหน้าไม่ตรง / อ่านสมุดไม่ได้), ดูบันทึกเหตุการณ์, callback payload
+และมีปุ่ม "ใช้ภาพตัวอย่าง (dev)" / "เติมข้อมูลตัวอย่าง (dev)" สำหรับทดสอบโดยไม่ต้องใช้กล้อง
+
 ## โครงสร้าง
 
 | ไฟล์ | หน้าที่ |
 | --- | --- |
-| `src/app/core/mock-data.ts` | ข้อมูลจำลองทั้งหมด: บุคคลตัวอย่าง 3 คน (บัตร, ค่าความมั่นใจ OCR, สมุดบัญชี), เส้นทาง, scenario, ข้อความรายการตรวจ |
-| `src/app/core/mock-api.service.ts` | backend จำลอง: OCR บัตร, DOPA, ตรวจภาพบัตร, liveness, face match, OCR สมุดบัญชี, callback payload (มี latency จำลอง) |
-| `src/app/core/kyc-store.service.ts` | state ของ flow ด้วย Angular signals + เก็บใน sessionStorage, log การ redirect |
-| `src/app/core/format.ts` | ตรวจ checksum เลขบัตร, จัดรูปแบบ/ปิดบังเลขบัตร เลขหลังบัตร เลขบัญชี, วันที่ พ.ศ., validation |
-| `src/app/screens/*` | หน้าจอแต่ละขั้น (method, ocr, info, review, card, face, bank, done, back) |
-| `src/app/shared/ui.ts` | component ย่อย: app bar, กรอบกล้อง, checklist เคลื่อนไหว, ปุ่มอัปโหลด, ใบหน้าจำลอง |
-| `src/app/layout/*` | โทรศัพท์จำลอง (แถบ URL) และแผงด้านขวา (เส้นทาง, scenario, log, callback JSON) |
-
-## จำลองผลลัพธ์
-
-เลือก scenario ในแผงด้านขวา: สำเร็จทุกขั้น, ภาพบัตรไม่ชัด, DOPA ข้อมูลไม่ตรง, Liveness ไม่ผ่าน, ใบหน้าไม่ตรงบัตร, อ่านสมุดบัญชีไม่ได้
-บุคคลตัวอย่างจะสุ่มใหม่ทุกครั้งที่เริ่ม session — เพิ่ม/แก้ได้ที่ `MOCK_PEOPLE`
+| `src/app/core/mock-data.ts` | ข้อมูลจำลอง: บุคคลตัวอย่าง 3 คน (บัตร, ค่าความมั่นใจ OCR, สมุดบัญชี), ขั้นตอน, scenario |
+| `src/app/core/mock-api.service.ts` | backend จำลอง: OCR, DOPA, ตรวจภาพบัตร, liveness, face match, OCR สมุดบัญชี, callback — เปลี่ยนไฟล์นี้เพื่อต่อ API จริง |
+| `src/app/core/kyc-store.service.ts` | state ของ flow (signals + sessionStorage) และการนำทาง |
+| `src/app/app.routes.ts` | routes + guards |
+| `src/app/shared/camera.ts` | กล้องจริง + กรอบนำสายตา + อัปโหลดสำรอง |
+| `src/app/screens/*` | หน้าแต่ละขั้น |
+| `src/app/layout/debug-panel.ts` | เครื่องมือนักพัฒนา |
+| `src/styles.css`, `src/layout.css` | สไตล์ส่วนประกอบ / layout เว็บ (responsive) |

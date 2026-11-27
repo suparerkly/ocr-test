@@ -29,8 +29,10 @@ import { AppBar, Checklist, SafeHtmlPipe } from '../shared/ui';
             <h3>ข้อมูลไม่ตรงกับ DOPA</h3>
             <p class="fine">เลขหลังบัตรไม่ตรงกับเลขประจำตัวประชาชน หรือบัตรใบนี้ถูกยกเลิกแล้ว ตรวจสอบข้อมูลอีกครั้ง</p>
           </div>
-          <button class="btn wide" (click)="store.editInfo()">แก้ไขข้อมูล</button>
-          <button class="btn ghost wide" (click)="store.returnTo('failed')">ยกเลิกและกลับระบบต้นทาง</button>
+        </div>
+        <div class="foot">
+          <button class="btn ghost" (click)="store.returnTo('failed')">ยกเลิกการยืนยัน</button>
+          <button class="btn" (click)="store.editInfo()">แก้ไขข้อมูล</button>
         </div>
       }
       @default {
@@ -38,17 +40,17 @@ import { AppBar, Checklist, SafeHtmlPipe } from '../shared/ui';
           <h3>ข้อมูลถูกต้องหรือไม่</h3>
           <p class="fine">ตรวจให้ตรงกับบัตรตัวจริง หลังยืนยัน ระบบจะตรวจกับกรมการปกครอง (DOPA)</p>
           <ng-container *ngTemplateOutlet="sum" />
-          <button class="linkbtn" (click)="store.editInfo()">แก้ไขข้อมูล</button>
           <label class="consent">
             <input type="checkbox" [checked]="store.s().agree" (change)="store.patch({ agree: $any($event.target).checked })" />
             <span>ข้าพเจ้ายืนยันว่าข้อมูลข้างต้นถูกต้องตรงตามบัตรประจำตัวประชาชนของข้าพเจ้า</span>
           </label>
         </div>
         <div class="foot">
-          <button class="btn wide" [disabled]="!store.s().agree" (click)="confirm()">ยืนยันข้อมูล</button>
-          <p class="fine" style="text-align:center">
+          <p class="fine foot-note">
             ถัดไป: {{ store.s().path === 'ocr' ? 'สแกนใบหน้า' : 'ถ่ายรูปบัตรประชาชน แล้วสแกนใบหน้า' }}
           </p>
+          <button class="btn ghost" (click)="store.editInfo()">แก้ไขข้อมูล</button>
+          <button class="btn" [disabled]="!store.s().agree" (click)="confirm()">ยืนยันข้อมูล</button>
         </div>
       }
     }

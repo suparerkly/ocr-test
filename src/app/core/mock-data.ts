@@ -90,14 +90,14 @@ export const PATHS: Record<PathKind, Route[]> = {
 
 export const ROUTE_LABEL: Record<Route, string> = {
   method: 'เลือกวิธี',
-  ocr: 'ถ่ายบัตร (OCR)',
-  info: 'กรอก / แก้ไขข้อมูล',
-  review: 'ตรวจสอบ & ยืนยัน',
+  ocr: 'ถ่ายรูปบัตร',
+  info: 'ตรวจข้อมูล',
+  review: 'ยืนยันข้อมูล',
   card: 'ถ่ายรูปบัตร',
   face: 'สแกนใบหน้า',
-  bank: 'สมุดบัญชี',
-  done: 'สำเร็จ & redirect กลับ',
-  back: 'ระบบต้นทาง',
+  bank: 'บัญชีธนาคาร',
+  done: 'เสร็จสิ้น',
+  back: 'ผลการยืนยัน',
 };
 
 export const SCENARIOS: { value: Scenario; label: string }[] = [

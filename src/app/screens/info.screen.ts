@@ -47,7 +47,9 @@ const META: Record<Exclude<InfoKey, 'title'>, FieldMeta> = {
           <b>กรอกให้ตรงกับบัตรทุกตัวอักษร</b>
           <span>ขั้นถัดไปจะให้ถ่ายรูปบัตรเพื่อเทียบกับข้อมูลที่กรอก</span>
         </div>
-        <button class="linkbtn" style="justify-self:start;align-self:start" (click)="fillSample()">เติมข้อมูลตัวอย่าง</button>
+        @if (store.debug()) {
+          <button class="linkbtn dev" style="align-self:start" (click)="fillSample()">เติมข้อมูลตัวอย่าง (dev)</button>
+        }
       }
 
       <div class="field" [class.has-err]="!!errors().title">
@@ -83,7 +85,7 @@ const META: Record<Exclude<InfoKey, 'title'>, FieldMeta> = {
         <div [innerHTML]="backCard() | safeHtml"></div>
       </details>
     </div>
-    <div class="foot"><button class="btn wide" (click)="toReview()">ตรวจสอบข้อมูล</button></div>
+    <div class="foot"><button class="btn" (click)="toReview()">ถัดไป: ตรวจสอบข้อมูล</button></div>
 
     <ng-template #fld let-k>
       @let m = metaOf(k);
